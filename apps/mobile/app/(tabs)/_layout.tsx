@@ -1,3 +1,5 @@
+"use client";
+
 import { Tabs } from "expo-router";
 import { useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";

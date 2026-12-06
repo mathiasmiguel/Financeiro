@@ -1,3 +1,5 @@
+"use client";
+
 import type { OpenFinanceTransaction } from "@financeiro/core/services/open-finance";
 import { useMemo, useRef, useState } from "react";
 import {

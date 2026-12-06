@@ -1,3 +1,5 @@
+"use client";
+
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFinanceData } from "@/providers/finance-provider";
