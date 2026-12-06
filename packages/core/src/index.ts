@@ -7,3 +7,4 @@ export type {
   CategoryRule,
   TransactionForCategorization,
 } from "./categories.js";
+export * from "./services/open-finance/index.js";
