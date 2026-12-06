@@ -1,0 +1,39 @@
+{
+  "name": "@financeiro/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/index.js"
+    },
+    "./services/open-finance": {
+      "types": "./src/services/open-finance/index.ts",
+      "import": "./dist/services/open-finance/index.js"
+    },
+    "./hooks": {
+      "types": "./src/hooks/index.ts",
+      "import": "./dist/hooks/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm run build && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.0.0",
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@tanstack/react-query": "5.108.6",
+    "@types/react": "19.3.3",
+    "react": "19.3.0"
+  }
+}

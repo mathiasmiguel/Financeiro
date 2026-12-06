@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountType {
+  CHECKING
+  SAVINGS
+  CREDIT_CARD
+  CASH
+  INVESTMENT
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum OpenFinanceItemStatus {
+  UPDATED
+  LOGIN_ERROR
+  WAITING_USER_INPUT
+  OUTDATED
+  ERROR
+}
+
+model User {
+  id               String            @id @default(cuid())
+  email            String            @unique
+  name             String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  accounts         Account[]
+  transactions     Transaction[]
+  categories       Category[]
+  categoryRules    CategoryRule[]
+  openFinanceItems OpenFinanceItem[]
+}
+
+model Account {
+  id           String        @id @default(cuid())
+  userId       String
+  name         String
+  institution  String?
+  type         AccountType
+  balance      Decimal       @default(0) @db.Decimal(18, 2)
+  creditLimit  Decimal?      @db.Decimal(18, 2)
+  closingDay   Int?
+  currency     String        @default("BRL")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId])
+}
+
+model Transaction {
+  id          String          @id @default(cuid())
+  userId      String
+  accountId   String
+  categoryId  String?
+  description String
+  amount      Decimal         @db.Decimal(18, 2)
+  type        TransactionType
+  mcc         Int?
+  externalId  String?
+  occurredAt  DateTime
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account     Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  category    Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@unique([accountId, externalId])
+  @@index([userId, occurredAt])
+  @@index([categoryId])
+}
+
+model Category {
+  id           String         @id @default(cuid())
+  userId       String?
+  parentId     String?
+  name         String
+  color        String?
+  icon         String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  user         User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent       Category?      @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children     Category[]     @relation("CategoryHierarchy")
+  transactions Transaction[]
+  rules        CategoryRule[]
+
+  @@unique([userId, name])
+  @@index([parentId])
+}
+
+model CategoryRule {
+  id         String   @id @default(cuid())
+  userId     String
+  categoryId String
+  keyword    String?
+  mcc        Int?
+  priority   Int      @default(0)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([userId, active, priority])
+  @@index([mcc])
+}
+
+model OpenFinanceItem {
+  id                   String                @id @default(cuid())
+  userId               String
+  provider             String                @default("pluggy")
+  itemId               String
+  status               OpenFinanceItemStatus @default(UPDATED)
+  encryptedCredentials String?
+  tokenKeyVersion      Int?
+  consentExpiresAt     DateTime?
+  lastSyncedAt         DateTime?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemId])
+  @@index([userId, status])
+}
