@@ -1,0 +1,4 @@
+
+> @financeiro/core@0.1.0 typecheck /home/runner/work/Financeiro/Financeiro/packages/core
+> tsc --noEmit
+
