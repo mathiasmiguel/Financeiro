@@ -18,7 +18,7 @@ import {
   WalletCards,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -242,18 +242,18 @@ export function PageHeading({
 }
 
 export function QuickActionLinks() {
+  const router = useRouter();
   return (
     <div className="flex flex-wrap gap-2">
-      <Link href="/transactions">
-        <Button variant="primary">
-          <Plus size={16} /> Nova transação
-        </Button>
-      </Link>
-      <Link href="/accounts">
-        <Button variant="outline">
-          <CreditCard size={16} /> Conectar conta
-        </Button>
-      </Link>
+      <Button
+        onClick={() => router.push("/transactions")}
+        variant="primary"
+      >
+        <Plus size={16} /> Nova transação
+      </Button>
+      <Button onClick={() => router.push("/accounts")} variant="outline">
+        <CreditCard size={16} /> Conectar conta
+      </Button>
     </div>
   );
 }
