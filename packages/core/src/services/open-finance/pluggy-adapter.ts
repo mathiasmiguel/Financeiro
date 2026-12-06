@@ -43,7 +43,10 @@ const PluggyAccountSchema = z
     subtype: z.string().optional(),
     balance: z.coerce.number().optional(),
     creditData: z
-      .object({ availableCreditLimit: z.coerce.number().optional() })
+      .object({
+        availableCreditLimit: z.coerce.number().optional(),
+        creditLimit: z.coerce.number().optional(),
+      })
       .passthrough()
       .optional(),
     currencyCode: z.string().optional(),
@@ -216,6 +219,9 @@ export class PluggyAdapter implements OpenFinanceProvider {
         institution: parentItem ?? "",
         type: normalizeAccountType(parsed.type, parsed.subtype),
         balance: parsed.balance ?? 0,
+        ...(parsed.creditData?.creditLimit != null
+          ? { creditLimit: parsed.creditData.creditLimit }
+          : {}),
         ...(parsed.creditData?.availableCreditLimit != null
           ? { availableCreditLimit: parsed.creditData.availableCreditLimit }
           : {}),

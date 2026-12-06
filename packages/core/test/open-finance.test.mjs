@@ -58,7 +58,8 @@ test("mock creates Brazilian accounts and categorized transactions for 60 days",
     items.map((item) => item.connectorName),
     ["Nubank", "Itaú", "Banco do Brasil"],
   );
-  assert.equal(accounts.length, 3);
+  assert.equal(accounts.length, 4);
+  assert.equal(accounts.find((account) => account.type === "CREDIT_CARD").creditLimit, 12000);
   assert.ok(transactions.length >= 180);
   assert.ok(oldest >= fixedNow.getTime() - 60 * 24 * 60 * 60 * 1000);
   assert.ok(transactions.every((transaction) => transaction.categoryId));

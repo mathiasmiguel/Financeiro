@@ -7,16 +7,16 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
     },
     "./services/open-finance": {
-      "types": "./dist/services/open-finance/index.d.ts",
-      "import": "./dist/services/open-finance/index.js"
+      "types": "./src/services/open-finance/index.ts",
+      "import": "./src/services/open-finance/index.ts"
     },
     "./hooks": {
-      "types": "./dist/hooks/index.d.ts",
-      "import": "./dist/hooks/index.js"
+      "types": "./src/hooks/index.ts",
+      "import": "./src/hooks/index.ts"
     }
   },
   "scripts": {

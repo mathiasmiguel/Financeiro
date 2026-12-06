@@ -30,3 +30,23 @@ inside a TanStack Query `QueryClientProvider`, and pass a user-specific scope
 to each hook so cached financial data remains isolated between signed-in users.
 The Pluggy adapter creates short-lived Connect tokens for the client; it never
 returns the server API key or client secret.
+
+## Web app
+
+Start the dashboard with `pnpm --filter @financeiro/web dev` and open
+`http://localhost:3000`. The app uses the mock provider automatically when
+Pluggy credentials are not set. Its generated accounts and transactions are
+demo data; manual transactions and splits remain in client memory for the
+current session.
+
+To connect Pluggy, copy `apps/web/.env.example` to `apps/web/.env.local` and
+provide server-only credentials. Live API data is gated by a single-user
+password session: set `FINANCEIRO_ACCESS_PASSWORD` and an
+`APP_SESSION_SECRET` with at least 32 characters. Configure a webhook secret
+and URL before registering the `/api/webhooks/pluggy` endpoint. The webhook
+route validates an HMAC-SHA256 signature and acknowledges supported events;
+durable webhook synchronization requires a database-backed repository.
+
+The web app is scaffolded with Next.js App Router, Tailwind CSS, and shadcn/ui
+configuration. Shared visual primitives live in `apps/web/components/ui`; core
+Open Finance hooks and services are imported from `@financeiro/core`.

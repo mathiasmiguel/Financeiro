@@ -30,6 +30,7 @@ export interface OpenFinanceAccount {
   institution: string;
   type: OpenFinanceAccountType;
   balance: number;
+  creditLimit?: number;
   availableCreditLimit?: number;
   currency: string;
 }

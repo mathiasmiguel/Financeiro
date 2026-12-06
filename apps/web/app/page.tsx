@@ -1,103 +1,306 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import Link from "next/link";
+import { ArrowDownLeft, ArrowUpRight, CircleHelp, Info, Wallet } from "lucide-react";
+import { useMemo } from "react";
+import {
+  CashFlowChart,
+  CategoryChart,
+  WealthChart,
+} from "@/components/dashboard-charts";
+import { PageHeading, QuickActionLinks } from "@/components/app-shell";
+import { useFinanceData } from "@/components/finance-data";
+import { TransactionsTable } from "@/components/transactions-table";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { formatCurrency } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+function sum(values: number[]) {
+  return values.reduce((total, value) => total + value, 0);
+}
+
+function isSameMonth(value: string, date = new Date()) {
+  const occurred = new Date(value);
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    occurred.getMonth() === date.getMonth() &&
+    occurred.getFullYear() === date.getFullYear()
+  );
+}
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+function getChartData(
+  transactions: ReturnType<typeof useFinanceData>["transactions"],
+  currentAssets: number,
+) {
+  const now = new Date();
+  const daily: Array<{ label: string; value: number }> = [];
+  let running = currentAssets;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  for (let offset = 0; offset < 30; offset += 1) {
+    const date = new Date(today.getTime() - offset * 86_400_000);
+    const key = date.toISOString().slice(0, 10);
+    const label = new Intl.DateTimeFormat("pt-BR", { day: "2-digit" }).format(date);
+    const dayTransactions = transactions.filter(
+      (transaction) => transaction.occurredAt.slice(0, 10) === key,
+    );
+    daily.push({ label, value: running });
+    let netFlow = 0;
+    for (const transaction of dayTransactions) {
+      netFlow += transaction.type === "INCOME" ? transaction.amount : 0;
+      netFlow -= transaction.type === "EXPENSE" ? transaction.amount : 0;
+    }
+    running -= netFlow;
+  }
+  daily.reverse();
+
+  const monthly: Array<{ label: string; income: number; expense: number }> = [];
+  for (let offset = 5; offset >= 0; offset -= 1) {
+    const monthStart = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const label = new Intl.DateTimeFormat("pt-BR", { month: "short" })
+      .format(monthStart)
+      .replace(".", "");
+    const monthTransactions = transactions.filter((transaction) => {
+      const occurred = new Date(transaction.occurredAt);
+      return (
+        occurred.getMonth() === monthStart.getMonth() &&
+        occurred.getFullYear() === monthStart.getFullYear()
+      );
+    });
+    monthly.push({
+      label,
+      income: sum(
+        monthTransactions
+          .filter((transaction) => transaction.type === "INCOME")
+          .map((transaction) => transaction.amount),
+      ),
+      expense: sum(
+        monthTransactions
+          .filter((transaction) => transaction.type === "EXPENSE")
+          .map((transaction) => transaction.amount),
+      ),
+    });
+  }
+
+  const categoryMap = new Map<string, number>();
+  for (const transaction of transactions) {
+    if (transaction.type !== "EXPENSE" || !isSameMonth(transaction.occurredAt)) {
+      continue;
+    }
+    const category = transaction.categoryId ?? "outros";
+    categoryMap.set(category, (categoryMap.get(category) ?? 0) + transaction.amount);
+  }
+  const categories = [...categoryMap.entries()]
+    .map(([categoryId, value]) => ({ categoryId, value }))
+    .sort((left, right) => right.value - left.value);
+
+  return { daily, monthly, categories };
+}
+
+function MetricCard({
+  label,
+  value,
+  caption,
+  icon: Icon,
+  accent,
+}: {
+  label: string;
+  value: string;
+  caption: string;
+  icon: typeof Wallet;
+  accent: "emerald" | "indigo" | "sky" | "amber";
+}) {
+  const color: Record<typeof accent, string> = {
+    emerald: "bg-emerald-400/10 text-emerald-300",
+    indigo: "bg-indigo-400/10 text-indigo-300",
+    sky: "bg-sky-400/10 text-sky-300",
+    amber: "bg-amber-400/10 text-amber-300",
+  };
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-slate-400">{label}</p>
+          <p className="mt-3 text-[22px] font-semibold tracking-tight text-white tabular-nums">
+            {value}
+          </p>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+        <span className={cn("grid size-9 place-items-center rounded-xl", color[accent])}>
+          <Icon size={17} />
+        </span>
+      </div>
+      <p className="mt-3 text-[10px] text-slate-500">{caption}</p>
+    </Card>
+  );
+}
+
+export default function DashboardPage() {
+  const { accounts, transactions, isLoading, error } = useFinanceData();
+  const data = useMemo(() => {
+    const assets = sum(
+      accounts
+        .filter((account) => account.type !== "CREDIT_CARD")
+        .map((account) => account.balance),
+    );
+    const liabilities = sum(
+      accounts
+        .filter((account) => account.type === "CREDIT_CARD")
+        .map((account) => account.balance),
+    );
+    const monthTransactions = transactions.filter((transaction) =>
+      isSameMonth(transaction.occurredAt),
+    );
+    const income = sum(
+      monthTransactions
+        .filter((transaction) => transaction.type === "INCOME")
+        .map((transaction) => transaction.amount),
+    );
+    const expense = sum(
+      monthTransactions
+        .filter((transaction) => transaction.type === "EXPENSE")
+        .map((transaction) => transaction.amount),
+    );
+    return {
+      assets,
+      liabilities,
+      netWorth: assets - liabilities,
+      income,
+      expense,
+      charts: getChartData(transactions, assets - liabilities),
+    };
+  }, [accounts, transactions]);
+
+  const currentDate = new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
+  const monthNet = data.income - data.expense;
+
+  return (
+    <>
+      <PageHeading
+        action={<QuickActionLinks />}
+        description={`Aqui está o resumo das suas finanças em ${currentDate}.`}
+        eyebrow="Resumo financeiro"
+        title="Visão geral"
+      />
+
+      {error && (
+        <Card className="mb-6 flex items-center justify-between border-rose-900/70 bg-rose-950/30 p-4">
+          <p className="text-sm text-rose-200">{error.message}</p>
+          <Button onClick={() => window.location.reload()} variant="outline">
+            Recarregar
+          </Button>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <MetricCard
+          accent="emerald"
+          caption="Em contas e investimentos"
+          icon={Wallet}
+          label="Saldo total"
+          value={isLoading ? "—" : formatCurrency(data.assets)}
+        />
+        <MetricCard
+          accent="indigo"
+          caption={`${accounts.filter((account) => account.type === "CREDIT_CARD").length} cartão(ões) considerado(s)`}
+          icon={CircleHelp}
+          label="Patrimônio líquido"
+          value={isLoading ? "—" : formatCurrency(data.netWorth)}
+        />
+        <MetricCard
+          accent="sky"
+          caption="Entradas registradas neste mês"
+          icon={ArrowDownLeft}
+          label="Receitas do mês"
+          value={isLoading ? "—" : formatCurrency(data.income)}
+        />
+        <MetricCard
+          accent="amber"
+          caption="Saídas registradas neste mês"
+          icon={ArrowUpRight}
+          label="Despesas do mês"
+          value={isLoading ? "—" : formatCurrency(data.expense)}
+        />
+      </div>
+
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(300px,0.9fr)]">
+        <WealthChart data={data.charts.daily} />
+        <CategoryChart data={data.charts.categories} total={data.expense} />
+      </div>
+
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(300px,0.9fr)]">
+        <CashFlowChart data={data.charts.monthly} />
+        <Card className="p-5 sm:p-6">
+          <div className="mb-5 flex items-start justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-100">
+                Fechamento projetado
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Estimativa com base nos lançamentos do mês
+              </p>
+            </div>
+            <span className="grid size-9 place-items-center rounded-xl bg-emerald-400/10 text-emerald-300">
+              <Info size={17} />
+            </span>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+            <p className="text-xs text-slate-500">Saldo projetado no fim do mês</p>
+            <p className="mt-2 text-[26px] font-semibold tracking-tight text-white">
+              {formatCurrency(data.netWorth + monthNet)}
+            </p>
+            <div className="mt-4 flex items-center justify-between border-t border-slate-800 pt-3 text-xs">
+              <span className="text-slate-500">Resultado parcial</span>
+              <span className={monthNet >= 0 ? "text-emerald-300" : "text-rose-300"}>
+                {monthNet >= 0 ? "+" : "−"}
+                {formatCurrency(Math.abs(monthNet))}
+              </span>
+            </div>
+          </div>
+          <p className="mt-4 text-[11px] leading-5 text-slate-500">
+            Projeção simplificada; não considera lançamentos futuros recorrentes.
+          </p>
+          <Link
+            className="mt-4 inline-flex text-xs font-semibold text-emerald-300 hover:text-emerald-200"
+            href="/transactions"
+          >
+            Ver todas as transações <span className="ml-1">→</span>
+          </Link>
+        </Card>
+      </div>
+
+      <Card className="mt-5 overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-5 sm:px-6">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-100">
+              Transações recentes
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Últimas movimentações das suas contas
+            </p>
+          </div>
+          <Link
+            className="text-xs font-semibold text-emerald-300 hover:text-emerald-200"
+            href="/transactions"
+          >
+            Ver todas
+          </Link>
+        </div>
+        <TransactionsTable
+          accounts={accounts}
+          limit={5}
+          transactions={transactions}
+        />
+      </Card>
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800/70 bg-slate-900/30 px-4 py-3 text-[11px] text-slate-500">
+        <span className="flex items-center gap-2">
+          <span className="size-1.5 rounded-full bg-emerald-400" />
+          Dados sincronizados com Open Finance
+        </span>
+        <span>Saldo cartões em aberto: {formatCurrency(data.liabilities)}</span>
+      </div>
+    </>
   );
 }

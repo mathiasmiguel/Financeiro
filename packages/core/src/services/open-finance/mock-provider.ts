@@ -49,6 +49,17 @@ const mockAccounts: OpenFinanceAccount[] = [
     currency: "BRL",
   },
   {
+    id: "mock-account-nubank-credit",
+    itemId: "mock-nubank",
+    name: "Cartão Nubank",
+    institution: "Nubank",
+    type: "CREDIT_CARD",
+    balance: 3480.75,
+    creditLimit: 12000,
+    availableCreditLimit: 8519.25,
+    currency: "BRL",
+  },
+  {
     id: "mock-account-itau",
     itemId: "mock-itau",
     name: "Poupança Itaú",

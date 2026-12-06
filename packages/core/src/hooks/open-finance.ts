@@ -14,6 +14,8 @@ export const openFinanceQueryKeys = {
     ["open-finance", source, scope] as const,
   items: (source: OpenFinanceProvider["source"], scope: string) =>
     [...openFinanceQueryKeys.all(source, scope), "items"] as const,
+  snapshot: (source: OpenFinanceProvider["source"], scope: string) =>
+    [...openFinanceQueryKeys.all(source, scope), "snapshot"] as const,
   accounts: (
     source: OpenFinanceProvider["source"],
     itemId: string,
@@ -40,6 +42,16 @@ export function useOpenFinanceItems(
   return useQuery({
     queryKey: openFinanceQueryKeys.items(provider.source, scope),
     queryFn: () => provider.listItems(),
+  });
+}
+
+export function useOpenFinanceSnapshot(
+  provider: OpenFinanceProvider,
+  scope: string,
+) {
+  return useQuery({
+    queryKey: openFinanceQueryKeys.snapshot(provider.source, scope),
+    queryFn: () => provider.synchronize(),
   });
 }
 
