@@ -10,20 +10,20 @@ import type {
 } from "../services/open-finance/types.js";
 
 export const openFinanceQueryKeys = {
-  all: (source: OpenFinanceProvider["source"], scope = "default") =>
+  all: (source: OpenFinanceProvider["source"], scope: string) =>
     ["open-finance", source, scope] as const,
-  items: (source: OpenFinanceProvider["source"], scope = "default") =>
+  items: (source: OpenFinanceProvider["source"], scope: string) =>
     [...openFinanceQueryKeys.all(source, scope), "items"] as const,
   accounts: (
     source: OpenFinanceProvider["source"],
     itemId: string,
-    scope = "default",
+    scope: string,
   ) => [...openFinanceQueryKeys.all(source, scope), "accounts", itemId] as const,
   transactions: (
     source: OpenFinanceProvider["source"],
     accountId: string,
-    filters: TransactionFilters = {},
-    scope = "default",
+    filters: TransactionFilters,
+    scope: string,
   ) =>
     [
       ...openFinanceQueryKeys.all(source, scope),
@@ -35,7 +35,7 @@ export const openFinanceQueryKeys = {
 
 export function useOpenFinanceItems(
   provider: OpenFinanceProvider,
-  scope = "default",
+  scope: string,
 ) {
   return useQuery({
     queryKey: openFinanceQueryKeys.items(provider.source, scope),
@@ -46,7 +46,7 @@ export function useOpenFinanceItems(
 export function useOpenFinanceAccounts(
   provider: OpenFinanceProvider,
   itemId: string | undefined,
-  scope = "default",
+  scope: string,
 ) {
   return useQuery({
     queryKey: openFinanceQueryKeys.accounts(
@@ -62,8 +62,8 @@ export function useOpenFinanceAccounts(
 export function useOpenFinanceTransactions(
   provider: OpenFinanceProvider,
   accountId: string | undefined,
+  scope: string,
   filters: TransactionFilters = {},
-  scope = "default",
 ) {
   return useQuery({
     queryKey: openFinanceQueryKeys.transactions(
@@ -77,24 +77,16 @@ export function useOpenFinanceTransactions(
   });
 }
 
-export function useCreateConnectToken(
-  provider: OpenFinanceProvider,
-  scope = "default",
-) {
-  const queryClient = useQueryClient();
+export function useCreateConnectToken(provider: OpenFinanceProvider) {
   return useMutation({
     mutationFn: (request: ConnectTokenRequest = {}) =>
       provider.createConnectToken(request),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: openFinanceQueryKeys.items(provider.source, scope),
-      }),
   });
 }
 
 export function useSynchronizeOpenFinance(
   provider: OpenFinanceProvider,
-  scope = "default",
+  scope: string,
 ) {
   const queryClient = useQueryClient();
   return useMutation({

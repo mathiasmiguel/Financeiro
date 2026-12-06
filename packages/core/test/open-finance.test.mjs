@@ -5,6 +5,7 @@ import {
   MockOpenFinanceProvider,
   PluggyAdapter,
 } from "../dist/services/open-finance/index.js";
+import { openFinanceQueryKeys } from "../dist/hooks/index.js";
 
 const fixedNow = new Date("2026-12-06T12:00:00.000Z");
 
@@ -23,6 +24,23 @@ test("rejects incomplete Pluggy credentials instead of silently mocking", () => 
         environment: { PLUGGY_CLIENT_ID: "client-id" },
       }),
     /must both be configured/,
+  );
+});
+
+test("selects Pluggy when both server credentials are configured", () => {
+  const provider = createOpenFinanceProvider({
+    environment: {
+      PLUGGY_CLIENT_ID: "client-id",
+      PLUGGY_CLIENT_SECRET: "client-secret",
+    },
+  });
+  assert.ok(provider instanceof PluggyAdapter);
+});
+
+test("query keys isolate the same data between user scopes", () => {
+  assert.notDeepEqual(
+    openFinanceQueryKeys.items("pluggy", "user-1"),
+    openFinanceQueryKeys.items("pluggy", "user-2"),
   );
 });
 
@@ -173,6 +191,11 @@ test("Pluggy adapter authenticates, paginates, maps data and creates connect tok
         request.url.searchParams.has("after"),
     ).url.searchParams.get("after"),
     "second-page",
+  );
+  assert.ok(
+    requests
+      .filter((request) => request.url.pathname !== "/auth")
+      .every((request) => request.init.headers["X-API-KEY"] === "api-key"),
   );
   assert.deepEqual(
     JSON.parse(
