@@ -20,6 +20,7 @@ import { useState } from "react";
 import {
   useCreateConnectToken,
 } from "@financeiro/core/hooks";
+import type { OpenFinanceItem } from "@financeiro/core/services/open-finance";
 import { PageHeading } from "@/components/app-shell";
 import { useFinanceData } from "@/components/finance-data";
 import { Button } from "@/components/ui/button";
@@ -46,9 +47,11 @@ function accountTypeLabel(type: string) {
 }
 
 function ConnectionDialog({
+  items,
   open,
   onClose,
 }: {
+  items: OpenFinanceItem[];
   open: boolean;
   onClose: () => void;
 }) {
@@ -71,17 +74,16 @@ function ConnectionDialog({
             para atualizar uma conexão existente.
           </p>
           <div className="space-y-2">
-            {[
-              { name: "Nubank", id: "mock-nubank" },
-              { name: "Itaú", id: "mock-itau" },
-              { name: "Banco do Brasil", id: "mock-bb" },
-            ].map((institution) => {
-              const style = institutionStyles[institution.name]!;
+            {items.map((item) => {
+              const style = institutionStyles[item.connectorName] ?? {
+                color: "bg-slate-700 text-slate-200",
+                letters: "fi",
+              };
               return (
                 <button
                   className="flex w-full items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-left transition hover:border-emerald-500/50 hover:bg-slate-900"
-                  key={institution.id}
-                  onClick={() => startConnection(institution.id)}
+                  key={item.id}
+                  onClick={() => startConnection(item.id)}
                   type="button"
                 >
                   <span
@@ -94,7 +96,7 @@ function ConnectionDialog({
                   </span>
                   <span className="flex-1">
                     <span className="block text-sm font-semibold text-slate-200">
-                      {institution.name}
+                      {item.connectorName}
                     </span>
                     <span className="mt-1 block text-[11px] text-slate-500">
                       Open Finance Brasil
@@ -368,6 +370,7 @@ export default function AccountsPage() {
       )}
 
       <ConnectionDialog
+        items={items}
         onClose={() => setDialogOpen(false)}
         open={dialogOpen}
       />

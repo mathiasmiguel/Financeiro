@@ -27,6 +27,15 @@ import { formatCurrency } from "@/lib/format";
 
 const categories = Object.keys(categoryLabels);
 
+function parseAmountCents(value: string): number | null {
+  const normalized = value.trim().replace(",", ".");
+  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
+
+  const [whole, fraction = ""] = normalized.split(".");
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
 function AddTransactionDialog({
   open,
   onClose,
@@ -81,15 +90,15 @@ function AddTransactionDialog({
   function saveSplit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const original = transactions.find((transaction) => transaction.id === originalId);
-    const first = Number(firstAmount.replace(",", "."));
-    const second = Number(secondAmount.replace(",", "."));
+    const firstCents = parseAmountCents(firstAmount);
+    const secondCents = parseAmountCents(secondAmount);
     if (
       !original ||
-      !Number.isFinite(first) ||
-      !Number.isFinite(second) ||
-      first <= 0 ||
-      second <= 0 ||
-      Math.abs(first + second - original.amount) > 0.01
+      firstCents === null ||
+      secondCents === null ||
+      firstCents <= 0 ||
+      secondCents <= 0 ||
+      firstCents + secondCents !== Math.round(original.amount * 100)
     ) {
       setMessage("As duas partes devem ser positivas e somar o valor original.");
       return;
@@ -100,14 +109,14 @@ function AddTransactionDialog({
         ...original,
         id: `split-${crypto.randomUUID()}-1`,
         description: `${splitDescription} · parte 1`,
-        amount: Math.round(first * 100) / 100,
+        amount: firstCents / 100,
         categoryId,
       },
       {
         ...original,
         id: `split-${crypto.randomUUID()}-2`,
         description: `${splitDescription} · parte 2`,
-        amount: Math.round(second * 100) / 100,
+        amount: secondCents / 100,
         categoryId,
       },
     ]);

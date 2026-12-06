@@ -2,21 +2,27 @@ import { NextResponse } from "next/server";
 import { getOpenFinanceProvider } from "@/lib/open-finance";
 import {
   clearSessionCookie,
-  hasValidSession,
+  getSessionExpiration,
   passwordsMatch,
   setSessionCookie,
 } from "@/lib/session";
 import { readLimitedBody } from "@/lib/request";
+import {
+  clearLoginAttempts,
+  consumeLoginAttempt,
+} from "@/lib/login-rate-limit";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   const provider = getOpenFinanceProvider();
   const requiresLogin = provider.source === "pluggy";
+  const expiresAt = requiresLogin ? getSessionExpiration(request) : null;
   return NextResponse.json({
     source: provider.source,
     requiresLogin,
-    authenticated: !requiresLogin || hasValidSession(request),
+    authenticated: !requiresLogin || expiresAt !== null,
+    ...(expiresAt === null ? {} : { expiresAt }),
   });
 }
 
@@ -35,6 +41,22 @@ export async function POST(request: Request) {
           "Configure FINANCEIRO_ACCESS_PASSWORD e APP_SESSION_SECRET (mínimo 32 caracteres).",
       },
       { status: 503 },
+    );
+  }
+  const rateLimit = await consumeLoginAttempt(request);
+  if (!rateLimit.available) {
+    return NextResponse.json(
+      { error: "Serviço de proteção de login indisponível." },
+      { status: 503 },
+    );
+  }
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: "Muitas tentativas. Tente novamente mais tarde." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+      },
     );
   }
   let candidate: unknown;
@@ -58,6 +80,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Senha incorreta." }, { status: 401 });
   }
 
+  await clearLoginAttempts(request);
   const response = NextResponse.json({
     authenticated: true,
     source: provider.source,

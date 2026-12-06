@@ -12,37 +12,44 @@ function sign(payload: string, secret: string): string {
   return createHmac("sha256", secret).update(payload).digest("hex");
 }
 
-export function hasValidSession(request: Request): boolean {
+export function getSessionExpiration(request: Request): number | null {
   const secret = sessionSecret();
-  if (!secret) return false;
+  if (!secret) return null;
   const cookie = request.headers
     .get("cookie")
     ?.split(";")
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${SESSION_COOKIE}=`))
     ?.slice(SESSION_COOKIE.length + 1);
-  if (!cookie) return false;
+  if (!cookie) return null;
 
   let decodedCookie: string;
   try {
     decodedCookie = decodeURIComponent(cookie);
   } catch {
-    return false;
+    return null;
   }
   const [payload, signature] = decodedCookie.split(".");
-  if (!payload || !signature) return false;
+  if (!payload || !signature) return null;
   const [userId, expiration] = payload.split("|");
+  const expirationSeconds = Number(expiration);
   if (
     userId !== "financeiro-single-user" ||
-    !expiration ||
-    Number(expiration) <= Math.floor(Date.now() / 1000)
+    !Number.isSafeInteger(expirationSeconds) ||
+    expirationSeconds <= Math.floor(Date.now() / 1000)
   ) {
-    return false;
+    return null;
   }
   const expected = sign(payload, secret);
   const expectedHash = createHmac("sha256", secret).update(expected).digest();
   const receivedHash = createHmac("sha256", secret).update(signature).digest();
-  return timingSafeEqual(expectedHash, receivedHash);
+  return timingSafeEqual(expectedHash, receivedHash)
+    ? expirationSeconds * 1000
+    : null;
+}
+
+export function hasValidSession(request: Request): boolean {
+  return getSessionExpiration(request) !== null;
 }
 
 export function setSessionCookie(response: NextResponse): void {

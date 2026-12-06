@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
@@ -11,6 +11,7 @@ interface SessionStatus {
   authenticated: boolean;
   requiresLogin: boolean;
   source: "mock" | "pluggy";
+  expiresAt?: number;
 }
 
 export function SessionGate({ children }: { children: React.ReactNode }) {
@@ -24,7 +25,26 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
       if (!response.ok) throw new Error("Não foi possível verificar a sessão.");
       return (await response.json()) as SessionStatus;
     },
+    refetchInterval: (query) => {
+      const expiresAt = query.state.data?.expiresAt;
+      return expiresAt
+        ? Math.max(1000, expiresAt - Date.now() + 1000)
+        : 5 * 60 * 1000;
+    },
+    refetchOnWindowFocus: true,
+    staleTime: 0,
   });
+
+  useEffect(() => {
+    if (
+      session.isError ||
+      (session.data?.requiresLogin && !session.data.authenticated)
+    ) {
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== "session",
+      });
+    }
+  }, [queryClient, session.data, session.isError]);
 
   async function signIn(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
