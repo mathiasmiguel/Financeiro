@@ -1,8 +1,10 @@
 {
-  "name": "mobile",
+  "name": "@financeiro/mobile",
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@financeiro/core": "workspace:*",
+    "@tanstack/react-query": "5.108.6",
     "expo": "~58.1.1",
     "expo-constants": "~58.0.16",
     "expo-font": "~58.0.12",
@@ -12,24 +14,35 @@
     "expo-status-bar": "~58.0.5",
     "expo-symbols": "~58.0.5",
     "expo-web-browser": "~58.1.0",
+    "lucide-react-native": "1.88.0",
+    "nativewind": "4.2.7",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
+    "react-native-svg": "15.16.0",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "tailwindcss": "3.4.19",
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "prebuild": "pnpm --filter @financeiro/core build",
+    "build": "expo export --platform web",
+    "prestart": "pnpm --filter @financeiro/core build",
     "start": "expo start",
+    "preandroid": "pnpm --filter @financeiro/core build",
     "android": "expo start --android",
+    "preios": "pnpm --filter @financeiro/core build",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "preweb": "pnpm --filter @financeiro/core build",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit"
   },
   "private": true
 }

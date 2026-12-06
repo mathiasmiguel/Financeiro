@@ -1,52 +1,90 @@
 # Financeiro
 
-## Monorepo foundation
+Personal-finance monorepo for Web and native mobile, built with pnpm
+workspaces and Turborepo.
 
-The workspace uses pnpm and Turborepo. Its packages include:
+## Requirements and installation
 
-- `packages/core`: shared TypeScript schemas, transaction categorization, Open Finance providers, and TanStack Query hooks.
-- `packages/database`: the PostgreSQL Prisma schema.
+- Node.js compatible with the installed Expo SDK
+- pnpm 10 (the exact package-manager version is specified in the root
+  `package.json`)
+- For native simulators: Android Studio/Android SDK or Xcode on macOS
 
-Install dependencies with `pnpm install`, then run `pnpm typecheck`, `pnpm test`,
-and `pnpm build` from the repository root. Set `DATABASE_URL` to a PostgreSQL
-connection string before running `pnpm db:validate` or `pnpm db:generate`.
+From the repository root:
 
-`OpenFinanceItem.encryptedCredentials` is reserved for an encrypted credential
-envelope; credential encryption and decryption belong in the integration service,
-not in the database schema.
+```sh
+pnpm install
+pnpm typecheck
+```
 
-## Open Finance
+`packages/core` holds shared TypeScript types, categorization, Open Finance
+providers, and TanStack Query hooks. `packages/database` contains the PostgreSQL
+Prisma schema.
+
+## Run Web and Mobile
+
+Start each app in a separate terminal from the repository root:
+
+```sh
+pnpm --filter @financeiro/web dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) for the Next.js dashboard.
+
+```sh
+pnpm --filter @financeiro/mobile start
+```
+
+Use the Expo terminal to open Android/iOS simulators or scan its QR code with a
+compatible Expo Go client. The app can also run in a browser with:
+
+```sh
+pnpm --filter @financeiro/mobile web
+```
+
+The mobile app uses Expo Router tabs and NativeWind, and consumes the shared
+provider hooks and types from `@financeiro/core`. Its mock accounts and
+transactions are synthetic demo data. Manual transactions, category edits, and
+hidden transactions are kept in memory for the current app session.
+
+## Open Finance and secrets
 
 `createOpenFinanceProvider()` selects the Pluggy adapter when both
-`PLUGGY_CLIENT_ID` and `PLUGGY_CLIENT_SECRET` are available in the server
-environment. Otherwise it selects the Brazilian mock provider, which generates
-Nubank, Itaú, and Banco do Brasil accounts with 60 days of categorized
-transactions. A partial Pluggy configuration is treated as an error. The
-optional `PLUGGY_BASE_URL` supports alternate Pluggy API environments.
+`PLUGGY_CLIENT_ID` and `PLUGGY_CLIENT_SECRET` are available to a server process;
+otherwise it selects the Brazilian mock provider. A partial Pluggy configuration
+is an error. Never put Pluggy credentials in the mobile app or a client-side
+environment file. The mobile app currently uses the mock provider; live
+connections must go through a trusted backend.
 
-Keep Pluggy credentials and the provider factory on the server. Use the
-provider-neutral hooks exported from `@financeiro/core/hooks` in React apps,
-inside a TanStack Query `QueryClientProvider`, and pass a user-specific scope
-to each hook so cached financial data remains isolated between signed-in users.
-The Pluggy adapter creates short-lived Connect tokens for the client; it never
-returns the server API key or client secret.
+For Web Pluggy setup, copy `apps/web/.env.example` to
+`apps/web/.env.local`. Live Web access requires `FINANCEIRO_ACCESS_PASSWORD`,
+an `APP_SESSION_SECRET` of at least 32 characters, and Upstash Redis
+`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` for shared login
+rate-limiting. Configure the reverse proxy to provide a trusted `X-Real-IP`.
+Set a webhook secret and URL before registering `/api/webhooks/pluggy`. Webhook
+signatures are validated, but durable sync requires a database-backed event
+repository.
 
-## Web app
+The mock provider generates Nubank, Itaú, and Banco do Brasil demo accounts and
+60 days of categorized transactions. Web manual entries and splits, and mobile
+manual entries and transaction edits, are session-only demo data.
 
-Start the dashboard with `pnpm --filter @financeiro/web dev` and open
-`http://localhost:3000`. The app uses the mock provider automatically when
-Pluggy credentials are not set. Its generated accounts and transactions are
-demo data; manual transactions and splits remain in client memory for the
-current session.
+## Validate and database commands
 
-To connect Pluggy, copy `apps/web/.env.example` to `apps/web/.env.local` and
-provide server-only credentials. Live API data is gated by a single-user
-password session: set `FINANCEIRO_ACCESS_PASSWORD` and an
-`APP_SESSION_SECRET` with at least 32 characters. Configure a webhook secret
-and URL before registering the `/api/webhooks/pluggy` endpoint. The webhook
-route validates an HMAC-SHA256 signature and acknowledges supported events;
-durable webhook synchronization requires a database-backed repository.
+```sh
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+```
 
-The web app is scaffolded with Next.js App Router, Tailwind CSS, and shadcn/ui
-configuration. Shared visual primitives live in `apps/web/components/ui`; core
-Open Finance hooks and services are imported from `@financeiro/core`.
+Set `DATABASE_URL` to a PostgreSQL connection string before running:
+
+```sh
+pnpm db:validate
+pnpm db:generate
+```
+
+`OpenFinanceItem.encryptedCredentials` is reserved for an encrypted credential
+envelope; credential encryption and decryption belong in the integration
+service, not in the database schema.
