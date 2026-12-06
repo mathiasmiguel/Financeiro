@@ -6,6 +6,7 @@ import {
   passwordsMatch,
   setSessionCookie,
 } from "@/lib/session";
+import { readLimitedBody } from "@/lib/request";
 
 export const runtime = "nodejs";
 
@@ -36,14 +37,16 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   }
-  const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > 4096) {
-    return NextResponse.json({ error: "Requisição muito grande." }, { status: 413 });
-  }
-
   let candidate: unknown;
   try {
-    candidate = (await request.json())?.password;
+    const result = await readLimitedBody(request, 4096);
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: "Requisição muito grande ou inválida." },
+        { status: result.reason === "too-large" ? 413 : 400 },
+      );
+    }
+    candidate = (JSON.parse(result.text) as { password?: unknown })?.password;
   } catch {
     return NextResponse.json({ error: "JSON inválido." }, { status: 400 });
   }

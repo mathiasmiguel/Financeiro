@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getOpenFinanceProvider } from "@/lib/open-finance";
 import { hasValidSession, openFinanceUnauthorized } from "@/lib/session";
+import { readLimitedBody } from "@/lib/request";
 
 export const runtime = "nodejs";
 
@@ -12,7 +13,14 @@ export async function POST(request: Request) {
 
   let itemId: string | undefined;
   try {
-    const body: unknown = await request.json();
+    const result = await readLimitedBody(request, 4096);
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: "Requisição muito grande ou inválida." },
+        { status: result.reason === "too-large" ? 413 : 400 },
+      );
+    }
+    const body: unknown = JSON.parse(result.text);
     if (typeof body !== "object" || body === null || Array.isArray(body)) {
       return NextResponse.json({ error: "Requisição inválida." }, { status: 400 });
     }

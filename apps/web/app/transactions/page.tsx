@@ -305,6 +305,7 @@ export default function TransactionsPage() {
   const [period, setPeriod] = useState("30");
   const [grouped, setGrouped] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
     const cutoff = Date.now() - Number(period) * 86_400_000;
@@ -338,16 +339,24 @@ export default function TransactionsPage() {
       );
   }, [transactions, accountId, categoryId, type, search, period]);
 
+  const pageSize = 25;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pageTransactions = filtered.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+
   const groupedTransactions = useMemo(() => {
     const groups = new Map<string, OpenFinanceTransaction[]>();
-    for (const transaction of filtered) {
+    for (const transaction of pageTransactions) {
       const key = transaction.categoryId ?? "outros";
       groups.set(key, [...(groups.get(key) ?? []), transaction]);
     }
     return [...groups.entries()].sort((left, right) =>
       categoryLabel(left[0]).localeCompare(categoryLabel(right[0]), "pt-BR"),
     );
-  }, [filtered]);
+  }, [pageTransactions]);
 
   return (
     <>
@@ -431,7 +440,9 @@ export default function TransactionsPage() {
         </div>
         <div className="mt-4 flex items-center justify-between border-t border-slate-800 pt-3 text-xs">
           <span className="text-slate-500">
-            {isLoading ? "Carregando..." : `${filtered.length} movimentações`}
+            {isLoading
+              ? "Carregando..."
+              : `${filtered.length} movimentações · página ${currentPage} de ${pageCount}`}
           </span>
           <span className="flex items-center gap-1.5 text-slate-500">
             <ArrowDownUp size={13} /> Mais recentes
@@ -462,8 +473,39 @@ export default function TransactionsPage() {
         </div>
       ) : (
         <Card className="overflow-hidden">
-          <TransactionsTable accounts={accounts} transactions={filtered} />
+          <TransactionsTable
+            accounts={accounts}
+            transactions={pageTransactions}
+          />
         </Card>
+      )}
+
+      {filtered.length > pageSize && (
+        <div className="mt-4 flex items-center justify-between">
+          <p className="text-xs text-slate-500">
+            Exibindo {(currentPage - 1) * pageSize + 1}–
+            {Math.min(currentPage * pageSize, filtered.length)} de{" "}
+            {filtered.length}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              disabled={currentPage === 1}
+              onClick={() => setPage((value) => Math.max(1, value - 1))}
+              variant="outline"
+            >
+              Anterior
+            </Button>
+            <Button
+              disabled={currentPage === pageCount}
+              onClick={() =>
+                setPage((value) => Math.min(pageCount, value + 1))
+              }
+              variant="outline"
+            >
+              Próxima
+            </Button>
+          </div>
+        </div>
       )}
 
       <div className="fixed bottom-20 right-4 z-20 lg:hidden">

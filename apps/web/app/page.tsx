@@ -35,11 +35,16 @@ function getChartData(
   const now = new Date();
   const daily: Array<{ label: string; value: number }> = [];
   let running = currentAssets;
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
   for (let offset = 0; offset < 30; offset += 1) {
     const date = new Date(today.getTime() - offset * 86_400_000);
     const key = date.toISOString().slice(0, 10);
-    const label = new Intl.DateTimeFormat("pt-BR", { day: "2-digit" }).format(date);
+    const label = new Intl.DateTimeFormat("pt-BR", {
+      day: "2-digit",
+      timeZone: "UTC",
+    }).format(date);
     const dayTransactions = transactions.filter(
       (transaction) => transaction.occurredAt.slice(0, 10) === key,
     );

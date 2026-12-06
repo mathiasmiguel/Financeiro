@@ -1,9 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { readLimitedBody } from "@/lib/request";
 
 export const runtime = "nodejs";
-
-const MAX_WEBHOOK_BYTES = 1_000_000;
 
 export async function POST(request: Request) {
   const secret = process.env.PLUGGY_WEBHOOK_SECRET;
@@ -14,10 +13,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const rawBody = await request.text();
-  if (new TextEncoder().encode(rawBody).byteLength > MAX_WEBHOOK_BYTES) {
-    return NextResponse.json({ error: "Payload muito grande." }, { status: 413 });
+  const body = await readLimitedBody(request, 1_000_000);
+  if (!body.ok) {
+    return NextResponse.json(
+      { error: "Payload muito grande ou inválido." },
+      { status: body.reason === "too-large" ? 413 : 400 },
+    );
   }
+  const rawBody = body.text;
   const signature =
     request.headers.get("x-pluggy-signature") ??
     request.headers.get("x-webhook-signature");
