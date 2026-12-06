@@ -18,5 +18,10 @@
   },
   "dependencies": {
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tanstack/react-query": "5.108.6",
+    "@types/react": "19.3.3",
+    "react": "19.3.1"
   }
 }
