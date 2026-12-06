@@ -1,0 +1,17 @@
+{
+  "name": "financeiro",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "db:generate": "pnpm --filter @financeiro/database db:generate",
+    "db:validate": "pnpm --filter @financeiro/database db:validate"
+  },
+  "devDependencies": {
+    "turbo": "2.11.14",
+    "typescript": "5.9.3"
+  }
+}
