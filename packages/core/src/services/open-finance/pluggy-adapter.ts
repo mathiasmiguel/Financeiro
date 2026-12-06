@@ -142,6 +142,12 @@ function toIsoDate(value?: string): string {
   return date.toISOString();
 }
 
+function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
 export class PluggyAdapter implements OpenFinanceProvider {
   readonly source = "pluggy" as const;
   private readonly baseUrl: string;
@@ -152,7 +158,9 @@ export class PluggyAdapter implements OpenFinanceProvider {
   private apiKeyRequest?: Promise<string>;
 
   constructor(private readonly options: PluggyAdapterOptions) {
-    this.baseUrl = (options.baseUrl ?? "https://api.pluggy.ai").replace(/\/+$/, "");
+    this.baseUrl = trimTrailingSlashes(
+      options.baseUrl ?? "https://api.pluggy.ai",
+    );
     this.fetcher = options.fetcher ?? globalThis.fetch;
     this.now = options.now ?? Date.now;
   }
