@@ -75,7 +75,7 @@ export async function POST(request: Request) {
   if (
     typeof candidate !== "string" ||
     candidate.length > 1024 ||
-    !passwordsMatch(candidate, password)
+    !(await passwordsMatch(candidate, password))
   ) {
     return NextResponse.json({ error: "Senha incorreta." }, { status: 401 });
   }

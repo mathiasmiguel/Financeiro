@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, scrypt, timingSafeEqual } from "node:crypto";
 import type { NextResponse } from "next/server";
 
 const SESSION_COOKIE = "financeiro_session";
@@ -77,13 +77,25 @@ export function clearSessionCookie(response: NextResponse): void {
   });
 }
 
-export function passwordsMatch(candidate: string, expected: string): boolean {
-  const candidateHash = createHmac("sha256", "financeiro-password-check")
-    .update(candidate)
-    .digest();
-  const expectedHash = createHmac("sha256", "financeiro-password-check")
-    .update(expected)
-    .digest();
+function derivePasswordHash(password: string, salt: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scrypt(password, salt, 64, (error, key) => {
+      if (error) reject(error);
+      else resolve(key);
+    });
+  });
+}
+
+export async function passwordsMatch(
+  candidate: string,
+  expected: string,
+): Promise<boolean> {
+  const salt = sessionSecret();
+  if (!salt) return false;
+  const [candidateHash, expectedHash] = await Promise.all([
+    derivePasswordHash(candidate, salt),
+    derivePasswordHash(expected, salt),
+  ]);
   return timingSafeEqual(candidateHash, expectedHash);
 }
 
